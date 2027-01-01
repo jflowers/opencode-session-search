@@ -97,6 +97,23 @@ session 1─* todo, session_input, session_share, session_context_epoch
 - Useful indexes: `part(session_id)`, `part(message_id, id)`, `message(session_id, time_created, id)`, `session(project_id)`, `session(parent_id)`, `session(workspace_id)`.
 - `part.id` embeds creation time — sorts roughly chronologically within a message.
 
+### OpenCode v2
+
+The schema above is v1's. Under OpenCode v2 (2.x) the same `opencode.db` holds v2's own tables, and the db_* tools read those (`db_query`'s description names the running version's tables):
+
+```
+project 1─* session_v2 1─* session_message 1─* session_part
+```
+
+- `session_v2` — the same session columns as v1's `session` (id, project_id, parent_id, slug, directory, title, agent, model, cost, tokens_*, time_created, time_updated, ...)
+- `session_message` — id, session_id, `type` (user, assistant, compaction, idle, synthetic, shell, ...), `seq` (conversation order), time_created, `data` (JSON)
+- `session_part` — (message_id, ordinal) pk, session_id, `type` (text, reasoning, tool), call_id, time_created, `data` (JSON). Index: `session_part(session_id, message_id, ordinal)`.
+
+Shapes that differ from v1:
+- A user message's text is `session_message.data` `$.text`; it has no parts. A completed compaction's summary is `$.summary`.
+- A tool part is `{type: "tool", id, name, state: {status, input, content: [{type: "text", text}, ...], error}}`: the name is `$.name`, the output `$.state.content`.
+- There are no `step-start` parts; order by `session_message.seq`, then `session_part.ordinal`.
+
 ## Recipes (db_query)
 
 Schema dump:
